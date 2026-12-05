@@ -62,7 +62,7 @@ export function movementsQuery(db, f = {}) {
   if (f.from) { where.push('m.created_at >= @from'); params.from = f.from; }
   if (f.to) { where.push('m.created_at <= @to'); params.to = `${f.to} 23:59:59`; }
   if (f.q) { where.push('(p.code LIKE @q OR p.description LIKE @q OR m.reason LIKE @q)'); params.q = `%${f.q}%`; }
-  const limit = Math.min(Number(f.limit) || 500, 5000);
+  const limit = Math.max(1, Math.min(Math.floor(Number(f.limit)) || 500, 5000));
   return db.prepare(
     `SELECT m.*, p.code AS product_code, p.description AS product_description, p.unit,
             u.name AS user_name, a.name AS authorized_by_name
