@@ -8,6 +8,7 @@ import { ROLE_LABELS } from '../lib/format.js';
 export default function Layout() {
   const { user, can, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
 
@@ -42,6 +43,14 @@ export default function Layout() {
           </Link>
           <button className="btn btn-ghost" onClick={logout} title="Sair"><Icon name="logout" /><span className="hide-sm">Sair</span></button>
         </header>
+        {import.meta.env.VITE_DEMO && (
+          <div className="demo-bar">
+            Modo demonstração: os dados ficam salvos apenas neste navegador.
+            <button className="btn btn-sm" onClick={() => (confirmReset ? window.__erpDemo?.reset() : setConfirmReset(true))}>
+              {confirmReset ? 'Clique de novo para apagar tudo e restaurar' : 'Restaurar dados de exemplo'}
+            </button>
+          </div>
+        )}
         <main className="content"><Outlet /></main>
       </div>
     </div>

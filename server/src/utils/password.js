@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 
 // scrypt (memory-hard, recomendado pela OWASP). Formato: scrypt$N$r$p$salt$hash (base64)
-const N = 2 ** 15, r = 8, p = 1, KEYLEN = 64;
+// N pode ser reduzido apenas na demonstração que roda no navegador (globalThis.__ERP_SCRYPT_N__).
+const N = globalThis.__ERP_SCRYPT_N__ || 2 ** 15, r = 8, p = 1, KEYLEN = 64;
 
 function scrypt(password, salt, n, rr, pp) {
   return new Promise((resolve, reject) =>

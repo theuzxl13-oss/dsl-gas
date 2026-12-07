@@ -12,10 +12,11 @@ export function csrfGuard(req, _res, next) {
 /** Limitador simples em memória (por chave/IP). */
 export function rateLimit({ windowMs, max, message }) {
   const hits = new Map();
-  setInterval(() => {
+  const timer = setInterval(() => {
     const t = Date.now();
     for (const [k, v] of hits) if (v.reset < t) hits.delete(k);
-  }, windowMs).unref();
+  }, windowMs);
+  timer.unref?.();
   return (req, _res, next) => {
     const key = req.ip;
     const t = Date.now();

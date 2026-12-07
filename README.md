@@ -12,6 +12,20 @@ vendas (PDV), clientes, funcionários com permissões, fluxo de caixa, dashboard
 A arquitetura, o modelo de dados, as regras de consistência e a matriz de permissões estão em
 [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
 
+## Demonstração online (GitHub Pages)
+
+A pasta `docs/` contém uma **versão de demonstração estática** que roda inteiramente no navegador: o mesmo código de rotas,
+regras e validações do servidor é executado no browser sobre um SQLite em JavaScript (sql.js), com 30 dias de dados de exemplo
+de uma distribuidora de gás e água. Os dados ficam salvos só no navegador de quem acessa (botão "Restaurar dados de exemplo").
+
+Usuários da demo: `admin / Admin1234`, `gerente / Gerente123`, `caixa / Caixa1234`.
+
+Para publicar: no GitHub, **Settings → Pages → Build and deployment → Source: Deploy from a branch**, escolha o branch e a pasta
+**`/docs`**. Para atualizar a demo após mudanças: `npm run build:demo` (gera `docs/demo`).
+
+Diferenças da demo em relação ao sistema real: não há servidor (nada é compartilhado entre usuários/dispositivos), o custo do
+hash de senha é reduzido e os backups ficam apenas na memória da aba. **Não use a demo com dados reais.**
+
 ## Instalação e execução
 
 Requisitos: Node.js 20 ou superior.
