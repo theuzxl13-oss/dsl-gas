@@ -233,7 +233,7 @@ const DB = {
   stock:{
     P5:{cheios:12,vazios:6,minimo:5}, P8:{cheios:9,vazios:4,minimo:5},
     P13:{cheios:48,vazios:31,minimo:15}, P20:{cheios:7,vazios:5,minimo:4},
-    P30:{cheios:4,vazios:9,minimo:6}, P45:{cheios:16,vazios:11,minimo:6},
+    P30:{cheios:4,vazios:9,minimo:6,avisoMinimoEnviado:false}, P45:{cheios:16,vazios:11,minimo:6},
     AGUA10:{cheios:38,vazios:22,minimo:12},
   },
   movements:[],
@@ -308,6 +308,16 @@ const saleById=id=>DB.sales.find(s=>s.id===id);
 const empById=id=>DB.employees.find(e=>e.id===id);
 const productByCode=code=>PRODUCTS.find(p=>p.code===code);
 const stockLow=()=>PRODUCTS.filter(p=>DB.stock[p.code].cheios<=DB.stock[p.code].minimo);
+function stockAlertMessage(){
+  const low=stockLow();
+  const lines=low.map(p=>{const st=DB.stock[p.code];
+    return "• "+p.name+": "+st.cheios+" cheios (mínimo "+st.minimo+") · "+st.vazios+" vazios";}).join("\n");
+  return "Olá, Douglas! 👋\nAqui é o sistema da DSL Gás 🔥\n\n⚠️ O estoque chegou no limite mínimo:\n\n"+lines+"\n\nHora de repor para não faltar gás para os clientes.";
+}
+function checkStockAlert(codes){
+  const hit=codes.map(productByCode).filter(p=>p&&DB.stock[p.code].cheios<=DB.stock[p.code].minimo&&!DB.stock[p.code].avisoMinimoEnviado);
+  if(hit.length) setTimeout(()=>toast("⚠️ Estoque mínimo: "+hit.map(p=>p.name).join(", ")+". Avisar o Douglas no WhatsApp pela tela de Estoque."),3600);
+}
 const initials=n=>n.split(" ").filter(Boolean).slice(0,2).map(p=>p[0]).join("").toUpperCase();
 
 function boletoCalc(b){
@@ -394,7 +404,8 @@ function viewInicio(){
         <div><b class="name">${p.ico} ${esc(p.name)}</b>
         <div class="meta">Restam <b>${DB.stock[p.code].cheios} cheios</b> · mínimo de ${DB.stock[p.code].minimo} · ${DB.stock[p.code].vazios} vazios no pátio</div></div>
         <span class="badge b-bad">Repor</span></div>
-        <div class="actions"><button class="btn ghost small" data-action="nav" data-view="estoque">Ver estoque</button></div>
+        <div class="actions"><button class="btn whats small" data-action="whats-douglas">💬 Avisar o Douglas no WhatsApp</button>
+        <button class="btn ghost small" data-action="nav" data-view="estoque">Ver estoque</button></div>
       </div>`).join("");
   }
   if(pending.length){
@@ -476,6 +487,11 @@ function viewEstoque(){
       <div class="card kpi"><span class="ico">⚠️</span><div class="num">${stockLow().length}</div><div class="lbl">Itens para repor</div></div>
       <div class="card kpi"><span class="ico">📦</span><div class="num">${PRODUCTS.length}</div><div class="lbl">Produtos controlados</div></div>
     </div>`;
+  const lowNow=stockLow();
+  if(lowNow.length) h+=`<div class="item" style="border-color:#f3c2bd;background:#fff7f5"><div class="top">
+      <div><b class="name">⚠️ Estoque no limite mínimo</b>
+      <div class="meta">${lowNow.map(p=>esc(p.name)+" ("+DB.stock[p.code].cheios+" cheios)").join(" · ")}</div></div></div>
+      <div class="actions"><button class="btn whats small" data-action="whats-douglas">💬 Avisar o Douglas no WhatsApp</button></div></div>`;
   h+=PRODUCTS.map(stockItem).join("");
   const movs=DB.movements.slice().reverse().slice(0,12);
   const movLabel={entrada:"➕ Entrada de cheios",saida:"➖ Saída de cheios",retorno:"♻️ Retorno de vazios",entrega:"🚚 Entrega ao cliente"};
@@ -544,7 +560,9 @@ function viewClientes(){
       <div><b class="name">${esc(c.name)}</b>
       <div class="meta">${esc(c.doc)}<br>💬 ${esc(c.phone)} · 📍 ${esc(c.address)}<br>Prazo: ${c.prazo} dias</div></div>
       <div class="money">${abertos.length?money(total):"—"}<small>${abertos.length?abertos.length+" boleto(s) aberto(s)":"sem pendências"}</small></div>
-    </div></div>`;
+    </div>
+    <div class="actions"><button class="btn whats small" data-action="whats-client" data-id="${c.id}">💬 Mandar mensagem no WhatsApp</button></div>
+    </div>`;
   }).join("");
   return h;
 }
@@ -689,6 +707,7 @@ function confirmDelivery(){
       at:new Date(),by:currentUser.name});
   }
   closeSheet(); render();
+  checkStockAlert(s.items.map(i=>i.code));
   toast(`✅ Entrega confirmada! Boleto ${b.number} de ${money(b.value)} gerado, vence ${fmtDate(b.due)}.`);
   setTimeout(()=>sheetBoleto(b.id),600);
 }
@@ -734,6 +753,27 @@ function sheetWhats(id){
     <button class="btn whats" data-action="send-whats" data-id="${b.id}">💬 Enviar aviso</button></div>`);
 }
 
+function sheetWhatsDouglas(){
+  const douglas=DB.employees.find(e=>e.role==="dono");
+  openSheet(`<h3>Aviso de estoque mínimo</h3>
+    <p class="sub">Mensagem pronta para o WhatsApp do <b>${esc(douglas.name)}</b> (${esc(douglas.phone)}). Na versão real, ela sai sozinha quando o estoque bate no mínimo; aqui o envio é simulado.</p>
+    <div class="whats-preview">${esc(stockAlertMessage())}</div>
+    <div class="foot"><button class="btn ghost" data-action="close">Cancelar</button>
+    <button class="btn whats" data-action="send-whats-douglas">💬 Enviar aviso</button></div>`);
+}
+function sheetWhatsClient(id){
+  const c=clientById(id);
+  const aberto=DB.boletos.filter(b=>b.clientId===id&&b.status==="aberto").sort((a,b)=>a.due-b.due)[0];
+  const msg=aberto?whatsMessage(aberto)
+    :"Olá, "+c.name+"! 👋\nAqui é da DSL Gás 🔥\n\nPrecisando de gás ou água, é só chamar por aqui que a gente entrega. Obrigado pela preferência! 🙏";
+  openSheet(`<h3>Mensagem para o cliente</h3>
+    <p class="sub">Pronta para o WhatsApp de <b>${esc(c.name)}</b> (${esc(c.phone)})${aberto?", já com o boleto mais próximo do vencimento":""}:</p>
+    <div class="whats-preview">${esc(msg)}</div>
+    <p class="sub" style="margin-top:12px">💡 Demonstração: envio simulado. Com os contatos reais cadastrados, 1 clique abre a conversa certa com a mensagem pronta.</p>
+    <div class="foot"><button class="btn ghost" data-action="close">Cancelar</button>
+    <button class="btn whats" data-action="send-whats-client" data-id="${id}">💬 Enviar mensagem</button></div>`);
+}
+
 /* ================= Ações ================= */
 document.addEventListener("click",e=>{
   const el=e.target.closest("[data-action]"); if(!el) return;
@@ -749,7 +789,8 @@ document.addEventListener("click",e=>{
     const code=el.dataset.code, type=el.dataset.type;
     const qty=Math.max(1,+$("#f-qty").value||0);
     const note=$("#f-note").value.trim()||"Sem motivo informado";
-    if(type==="entrada") DB.stock[code].cheios+=qty;
+    if(type==="entrada"){ DB.stock[code].cheios+=qty;
+      if(DB.stock[code].cheios>DB.stock[code].minimo) DB.stock[code].avisoMinimoEnviado=false; }
     else if(type==="retorno") DB.stock[code].vazios+=qty;
     else{
       if(DB.stock[code].cheios<qty) return toast("⚠️ Só há "+DB.stock[code].cheios+" cheios em estoque.");
@@ -757,6 +798,7 @@ document.addEventListener("click",e=>{
     }
     DB.movements.push({id:nextId(),code,type,qty,note,at:new Date(),by:currentUser.name});
     closeSheet(); render();
+    checkStockAlert([code]);
     toast("📦 Estoque atualizado: "+productByCode(code).name+" agora tem "+DB.stock[code].cheios+" cheios e "+DB.stock[code].vazios+" vazios.");
   }
   else if(a==="new-client") sheetNewClient();
@@ -767,6 +809,15 @@ document.addEventListener("click",e=>{
   else if(a==="confirm-delivery") confirmDelivery();
   else if(a==="view-boleto") sheetBoleto(id);
   else if(a==="whats") sheetWhats(id);
+  else if(a==="whats-douglas") sheetWhatsDouglas();
+  else if(a==="send-whats-douglas"){
+    stockLow().forEach(p=>DB.stock[p.code].avisoMinimoEnviado=true);
+    closeSheet(); render(); toast("💬 Aviso de estoque mínimo enviado ao Douglas (simulado na demonstração).");
+  }
+  else if(a==="whats-client") sheetWhatsClient(id);
+  else if(a==="send-whats-client"){
+    closeSheet(); toast("💬 Mensagem enviada para "+clientById(id).name+" (simulado na demonstração).");
+  }
   else if(a==="send-whats"){
     const b=DB.boletos.find(x=>x.id===id); b.avisoEnviado=true;
     closeSheet(); render(); toast("💬 Aviso enviado para "+clientById(b.clientId).name+" (simulado na demonstração).");
